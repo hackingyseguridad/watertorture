@@ -19,7 +19,7 @@ import (
 
 const (
 	// Número de consultas concurrentes
-	concurrency = 50
+	concurrency = 5000
 
 	// Número total de consultas
 	totalQueries = 10000

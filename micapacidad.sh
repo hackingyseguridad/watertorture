@@ -1,7 +1,6 @@
-
 #!/bin/sh
 # micapacidad.sh - Sondear la capacidad máxima de envío de consultas DNS UDP de la máquina local
-# Compatible con Bash 1.0.x
+# Compatible con POSIX sh
 # mi propia capacidad de mi pc local
 
 apt-get install dnsperf
@@ -53,15 +52,35 @@ echo "Duracion por ronda: ${DURATION}s"
 echo "=========================================="
 echo ""
 
+max_qps_real=0
+max_qps_objetivo=0
+
 # Sondear gradualmente (sin for con lista, por compatibilidad)
-for qps in 100 500 1000 2000 5000 10000 20000; do
+set -- 100 500 1000 2000 5000 10000 20000
+while [ $# -gt 0 ]; do
+    qps=$1
+    shift
+
     echo "--- Probando QPS objetivo: $qps ---"
-    probe_qps "$qps"
+    linea=`probe_qps "$qps"`
+    echo "$linea"
+
+    # Extraer "QPS real=<numero>" de la linea
+    actual=`echo "$linea" | sed -n 's/.*QPS real=\([0-9.]*\).*/\1/p'`
+    actual_int=${actual%%.*}
+
+    if [ -n "$actual_int" ] && [ "$actual_int" -gt "$max_qps_real" ] 2>/dev/null; then
+        max_qps_real=$actual_int
+        max_qps_objetivo=$qps
+    fi
+
     sleep 1
 done
 
 echo ""
 echo "Sondeo completado. El QPS real mas alto es el limite de envio de tu maquina local."
 echo "Nota: Esto no equivale a la capacidad del servidor DNS objetivo, solo refleja el techo de tu lado."
-
-
+echo ""
+echo "===== RESUMEN FINAL ====="
+echo "QPS maximas alcanzadas : $max_qps_real (objetivo que las produjo: $max_qps_objetivo)"
+echo "Hilos/conexiones maximas usadas (-c): $CONCURRENCY"

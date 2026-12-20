@@ -8,7 +8,7 @@ apt-get install dnsperf
 # Uso: sh micapacidad.sh
 
 TARGET_DOMAIN="hackingyseguridad.com"
-TARGET_SERVER="8.8.8.8"
+TARGET_SERVER="1.1.1.1"
 QUERY_FILE="/tmp/dns_queries.txt"
 DURATION=10
 CONCURRENCY=10

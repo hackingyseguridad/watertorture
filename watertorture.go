@@ -1,4 +1,7 @@
+// prueba de estress al autoritativo de dominio 
 // go run watertorture.com dominio.com
+// Monitor en otra consola en paralelo: 
+// sudo tcpdump -i any -nn -l 'udp port 53' | grep --line-buffered 'hackingyseguridad.com'
 // (R)  hackingyseguridad.com  2026
 
 package main
